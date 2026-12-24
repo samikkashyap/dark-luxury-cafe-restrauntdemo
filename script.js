@@ -919,6 +919,15 @@ async function loadTables(){
 /* ---------- 11. SCROLL CHROME ---------- */
 const header = $("siteHeader");
 const progress = $("scrollProgress");
+function syncHeaderHeight(){
+  if (!header) return;
+  document.documentElement.style.setProperty("--header-h", header.offsetHeight + "px");
+}
+syncHeaderHeight();
+window.addEventListener("resize", syncHeaderHeight, {passive: true});
+if ("ResizeObserver" in window && header){
+  new ResizeObserver(syncHeaderHeight).observe(header);
+}
 function onScroll(){
   const y = window.scrollY;
   header.classList.toggle("scrolled", y > 18);
