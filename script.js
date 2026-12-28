@@ -793,7 +793,7 @@ async function requestBill(){
       const { data, error } = await sb.rpc("request_bill", {p_order_id: o.id, p_token: o.token});
       if (error) throw error;
       if (!data){
-        toast("We couldn't request the bill. It may already be paid.", 3500);
+        toast("We couldn't request the bill. Please check your order status.", 3500);
         await refreshStatus(id); redraw(); return;
       }
     }

@@ -3,7 +3,11 @@
 
 const STATUSES = ["Pending", "New", "Preparing", "Ready", "Served", "Rejected"];
 const STATUS_KEYS = ["pending", "new", "preparing", "ready", "served", "rejected"];
-const isActiveOrder = o => o.status !== 0 && o.status !== 5;
+const statusIdx = (s, fallback = -1) => {
+  const i = STATUS_KEYS.indexOf(s);
+  return i >= 0 ? i : fallback;
+};
+const isActiveOrder = o => o.status >= 1 && o.status <= 4;
 const $ = id => document.getElementById(id);
 const money = n => "₹" + n.toLocaleString("en-IN");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -64,7 +68,7 @@ const fromRow = r => ({
   key: r.id, id: r.order_no, name: r.customer_name, phone: r.customer_phone, table: r.table_label, note: r.notes || "",
   items: (r.order_items || []).map(i => [i.item_name, Number(i.unit_price), i.quantity]),
   time: new Date(r.created_at).getTime(),
-  status: Math.max(0, STATUS_KEYS.indexOf(r.status)),
+  status: statusIdx(r.status),
   paid: r.payment_status === "paid",
   billRequested: !!r.bill_requested_at
 });
@@ -115,6 +119,7 @@ function orderCard(o){
   const dis = pending.has(o.key) ? "disabled" : "";
   const isPending = o.status === 0;
   const isRejected = o.status === 5;
+  const isUnknown = !isActiveOrder(o) && !isPending && !isRejected;
   const stepIndices = o.status === 1 ? [1, 2, 3, 4] : [2, 3, 4];
   const actionBlock = isPending
     ? `<div class="confirm-row">
@@ -124,7 +129,9 @@ function orderCard(o){
        <div class="pay-row"><span class="pay pending">Pending confirmation</span></div>`
     : isRejected
       ? `<div class="pay-row"><span class="pay rejected">Rejected</span></div>`
-      : `<div class="seg" role="group" aria-label="Order status">
+      : isUnknown
+        ? `<div class="pay-row"><span class="pay rejected">Unknown status — refresh</span></div>`
+        : `<div class="seg" role="group" aria-label="Order status">
            ${stepIndices.map(i => `<button ${dis} type="button" data-set="${esc(o.key)}:${i}" aria-pressed="${o.status === i}">${STATUSES[i]}</button>`).join("")}
          </div>
          <div class="pay-row">
@@ -264,7 +271,7 @@ function subscribe(){
       const row = p.new, o = find(row.id);
       if (!o) return fetchOne(row.id, false);
       const wasBilled = o.billRequested;
-      o.status = Math.max(0, STATUS_KEYS.indexOf(row.status));
+      o.status = statusIdx(row.status, o.status);
       o.paid = row.payment_status === "paid";
       o.billRequested = !!row.bill_requested_at;
       if (!wasBilled && o.billRequested && !o.paid){ toast(tableLabel(o.table) + " asked for the bill", 3500); chime(); }
@@ -284,13 +291,15 @@ function unsubscribe(){
 }
 
 /* ---------- Actions ---------- */
-async function updateOrder(o, fields, apply, okMsg, expectedStatus, noRowMsg){
+async function updateOrder(o, fields, apply, okMsg, expected, noRowMsg){
   if (pending.has(o.key)) return;
   pending.add(o.key); renderOrders(); renderBills();
   try {
     if (LIVE){
       let q = sb.from("orders").update(fields).eq("id", o.key);
-      if (expectedStatus) q = q.eq("status", expectedStatus);
+      if (expected){
+        for (const [col, val] of Object.entries(expected)) q = q.eq(col, val);
+      }
       const { data, error } = await q.select("id").maybeSingle();
       if (error) throw error;
       if (!data) throw Object.assign(new Error("No row updated"), {code: "NOROW", customMsg: noRowMsg});
@@ -305,23 +314,23 @@ document.addEventListener("click", async e => {
   if (b.dataset.filter){ filter = b.dataset.filter; render(); }
   else if (b.dataset.accept){
     const o = find(b.dataset.accept); if (!o || o.status !== 0) return;
-    await updateOrder(o, {status: "preparing"}, x => { x.status = 2; }, `${o.id} accepted — now Preparing`, "pending", "This order was already handled by another staff member.");
+    await updateOrder(o, {status: "preparing"}, x => { x.status = 2; }, `${o.id} accepted — now Preparing`, {status: "pending"}, "This order was already handled by another staff member.");
   } else if (b.dataset.reject){
     const o = find(b.dataset.reject); if (!o || o.status !== 0) return;
     if (!confirm(`Reject order ${o.id}?`)) return;
-    await updateOrder(o, {status: "rejected"}, x => { x.status = 5; }, `${o.id} rejected`, "pending", "This order was already handled by another staff member.");
+    await updateOrder(o, {status: "rejected"}, x => { x.status = 5; }, `${o.id} rejected`, {status: "pending"}, "This order was already handled by another staff member.");
   } else if (b.dataset.set){
     const [key, s] = b.dataset.set.split(":"), o = find(key); if (!o || !isActiveOrder(o)) return;
     const idx = +s; if (idx < 1 || idx > 4) return;
     await updateOrder(o, {status: STATUS_KEYS[idx]}, x => { x.status = idx; }, `${o.id} is now ${STATUSES[idx]}`);
   } else if (b.dataset.pay){
-    const o = find(b.dataset.pay); if (!o || !isActiveOrder(o)) return;
-    await updateOrder(o, {payment_status: "paid"}, x => { x.paid = true; }, `${o.id} marked as paid`);
+    const o = find(b.dataset.pay); if (!o || !isActiveOrder(o) || o.paid) return;
+    await updateOrder(o, {payment_status: "paid"}, x => { x.paid = true; }, `${o.id} marked as paid`, {payment_status: "unpaid"}, "This order was already paid or updated. Refreshing…");
   } else if (b.dataset.unpay){
-    const o = find(b.dataset.unpay); if (!o || !isActiveOrder(o)) return;
+    const o = find(b.dataset.unpay); if (!o || !isActiveOrder(o) || !o.paid) return;
     if (!isManager()) return toast("Only a manager can undo a payment.", 3500);
     if (!confirm(`Undo payment for ${o.id}?`)) return;
-    await updateOrder(o, {payment_status: "unpaid"}, x => { x.paid = false; }, `${o.id} marked as unpaid`);
+    await updateOrder(o, {payment_status: "unpaid"}, x => { x.paid = false; }, `${o.id} marked as unpaid`, {payment_status: "paid"}, "This order's payment was already undone or updated. Refreshing…");
   } else if (b.dataset.bill && !LIVE){
     const o = find(b.dataset.bill); if (!o || !isActiveOrder(o)) return;
     o.billRequested = true; toast(`${tableLabel(o.table)} asked for the bill`); render();
