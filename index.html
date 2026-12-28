@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A0908">
+<title>The Velvet Bean — Menu &amp; Table Ordering</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+
+<div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+<div class="ambient-glow" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- Top navigation bar -->
+<header class="top" id="siteHeader">
+  <div class="bar">
+    <a href="#top" class="brand" aria-label="The Velvet Bean home">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path class="logo-draw" d="M18 2L34 18L18 34L2 18L18 2Z" stroke="currentColor" stroke-width="1"/>
+          <path class="logo-draw-inner" d="M18 7.5L28.5 18L18 28.5L7.5 18L18 7.5Z" stroke="currentColor" stroke-width="0.6" opacity="0.6"/>
+          <text x="18" y="23.2" text-anchor="middle" fill="currentColor" font-family="Cormorant Garamond, Georgia, serif" font-size="16" font-weight="400">V</text>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>The Velvet Bean</h1>
+        <p>Espresso Salon · Order at table</p>
+      </div>
+    </a>
+
+    <div class="actions">
+      <span class="table-chip" id="tableChip">Table <b>--</b></span>
+      <button id="orderBtn" class="ghost" type="button" hidden>My orders</button>
+      <button id="cartBtn" class="cart-btn" type="button" aria-label="Open tray">
+        <span class="cart-label">Tray</span>
+        <span id="cartCount" class="cart-badge">0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Sticky Category Tabs with Sliding Brass Indicator -->
+<div class="tabs-shell" id="menuSection">
+  <div class="tabs-inner">
+    <nav id="tabs" class="tabs" aria-label="Menu categories">
+      <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
+    </nav>
+  </div>
+</div>
+
+<!-- Main Menu Grid -->
+<main class="menu-main">
+  <div class="sec-head">
+    <div class="sec-title-wrap">
+      <p class="sec-kicker">Curated Selection</p>
+      <h2 id="catTitle" class="sec-title">Today's Menu</h2>
+      <span class="item-count" id="itemCount"></span>
+    </div>
+    <div class="menu-tools">
+      <label class="search-wrap" aria-label="Search menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="menuSearch" type="search" placeholder="Search dishes…" autocomplete="off">
+      </label>
+      <button id="vegToggle" class="veg-filter" type="button" aria-pressed="false">
+        <i class="veg-dot" aria-hidden="true"></i>
+        <span>Veg only</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="menu" class="grid"></div>
+</main>
+
+<!-- Minimal single-line footer -->
+<footer class="mini-footer">
+  <span>© 2026 The Velvet Bean</span>
+</footer>
+
+<!-- Floating quick-checkout pill (appears when tray has items) -->
+<button id="floatTray" class="float-tray" type="button" aria-label="View tray and checkout">
+  <span class="ft-left">
+    <span class="ft-count" id="ftCount">0</span>
+    <span>View Tray</span>
+  </span>
+  <span class="ft-total" id="ftTotal">₹0</span>
+</button>
+
+<!-- Backdrop overlay -->
+<div id="overlay" class="overlay"></div>
+
+<!-- Item details modal -->
+<section id="itemPanel" class="panel modal" role="dialog" aria-modal="true" aria-label="Dish details"></section>
+
+<!-- Cart drawer -->
+<section id="cartPanel" class="panel drawer" role="dialog" aria-modal="true" aria-label="Your tray">
+  <div class="panel-head">
+    <div>
+      <p class="panel-kicker">Table Selection</p>
+      <h3>Your tray</h3>
+    </div>
+    <button class="close" data-close type="button" aria-label="Close">×</button>
+  </div>
+  <div id="cartBody" class="panel-body"></div>
+  <div id="cartFoot" class="panel-foot"></div>
+</section>
+
+<!-- Customer details modal -->
+<section id="checkoutPanel" class="panel modal" role="dialog" aria-modal="true" aria-label="Order details">
+  <div class="panel-head">
+    <div>
+      <p class="panel-kicker">Final Step</p>
+      <h3>Almost there</h3>
+    </div>
+    <button class="close" data-close type="button" aria-label="Close">×</button>
+  </div>
+  <form id="checkoutForm" class="panel-body" novalidate>
+    <label>Your name
+      <input id="custName" type="text" placeholder="e.g. Aarav" maxlength="60" autocomplete="name">
+    </label>
+    <p id="nameErr" class="err" hidden>Please enter your name so we can call it out.</p>
+
+    <label>Phone number
+      <input id="custPhone" type="tel" inputmode="tel" placeholder="e.g. 98765 43210" maxlength="24" autocomplete="tel">
+    </label>
+    <p id="phoneErr" class="err" hidden>Please enter a valid phone number (10 to 15 digits).</p>
+    <small class="hint">So our staff can reach you about your order. Only staff can see it.</small>
+
+    <label for="custTable">Select Your Table
+      <select id="custTable" required>
+        <option value="">Choose a table…</option>
+      </select>
+    </label>
+    <p id="tableErr" class="err" hidden>Please select your table, or choose Takeaway.</p>
+
+    <label>Special instructions (optional)
+      <textarea id="custNote" rows="3" maxlength="200" placeholder="Less sugar, no onions, extra hot…"></textarea>
+    </label>
+
+    <p id="payHint" class="hint pay-note">No payment now. You pay at the table after you eat.</p>
+    <p id="orderErr" class="err" role="alert" hidden></p>
+    <button id="confirmBtn" class="primary shimmer-btn" type="submit">Confirm order</button>
+  </form>
+</section>
+
+<!-- Order confirmation / tracking modal -->
+<section id="orderPanel" class="panel modal" role="dialog" aria-modal="true" aria-label="Order tracking"></section>
+
+<div id="loader" class="loader" hidden>
+  <div class="ring" aria-hidden="true"></div>
+  <p>Sending your order to the kitchen…</p>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- Supabase client (pinned version + SRI). Only used when USE_SAMPLE_DATA is false in config.js -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.109.0/dist/umd/supabase.js" integrity="sha384-QBRYTjAPttRJE6VS+3BZ2pbh2K1WYNBwquAji9CwlJx1Uwk9QxbOQ5GpBhBoj1xg" crossorigin="anonymous"></script>
+<script src="config.js?v=1"></script>
+<script src="script.js?v=7"></script>
+</body>
+</html>
